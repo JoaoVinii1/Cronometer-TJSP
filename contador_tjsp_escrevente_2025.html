@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Escrevente TJSP 2025 — Contador</title>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#0f1113;
+      --panel:#141617;
+      --muted:rgba(255,255,255,0.55);
+      --accent:#e6eef8;
+      --glass: rgba(255,255,255,0.02);
+      --stroke: rgba(255,255,255,0.06);
+      --shadow: 0 8px 30px rgba(2,6,23,0.6);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family: 'Montserrat', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+      background: radial-gradient(1200px 600px at 10% 10%, rgba(255,255,255,0.02), transparent), var(--bg);
+      color:var(--accent);
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      display:flex;
+      align-items:flex-start;
+      justify-content:center;
+      padding:60px 20px;
+    }
+
+    .wrap{width:100%;max-width:1100px}
+
+    header{display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:34px}
+    header h1{font-weight:900;letter-spacing:6px;margin:0;font-size:48px;color:var(--accent);text-transform:uppercase}
+    header p{margin:0;color:var(--muted);font-weight:300;letter-spacing:1px}
+
+    main{
+      background: linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.00));
+      padding:36px;border-radius:14px;border:1px solid var(--stroke);
+      box-shadow: var(--shadow);
+    }
+
+    .counters{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;align-items:stretch}
+
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.005));
+      border-radius:12px;padding:28px 22px;text-align:center;border:1px solid rgba(255,255,255,0.03);
+      backdrop-filter: blur(6px);
+      box-shadow: 0 6px 20px rgba(2,6,23,0.55) inset, 0 10px 30px rgba(0,0,0,0.6);
+      position:relative;overflow:hidden;
+    }
+    .card::after{content:'';position:absolute;inset:0;border-radius:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,0.02);pointer-events:none}
+
+    .big{
+      font-size:64px;font-weight:700;letter-spacing:2px;color:var(--accent);margin:6px 0 8px;font-variant-numeric:tabular-nums
+    }
+    .label{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:2px}
+
+    .meta{color:var(--muted);font-size:13px;margin-top:18px;text-align:center}
+
+    .controls{display:flex;gap:10px;justify-content:center;margin-top:22px}
+    input[type=datetime-local]{background:transparent;border:1px solid rgba(255,255,255,0.04);padding:9px 12px;border-radius:8px;color:var(--accent)}
+    button{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted);padding:9px 12px;border-radius:8px;cursor:pointer;font-weight:600}
+    button.primary{border-color:rgba(255,255,255,0.12);color:var(--accent)}
+
+    /* responsive */
+    @media (max-width:880px){
+      .counters{grid-template-columns:repeat(1,1fr)}
+      header h1{font-size:36px}
+      .big{font-size:52px}
+    }
+
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Escrevente TJSP</h1>
+      <p>Contagem regressiva — prova: 07 de dezembro de 2025 (tarde)</p>
+    </header>
+
+    <main role="main">
+      <section class="counters" aria-live="polite">
+        <div class="card" aria-label="Semanas restantes">
+          <div class="big" id="weeks">—</div>
+          <div class="label">Semanas (inteiras)</div>
+        </div>
+
+        <div class="card" aria-label="Dias restantes">
+          <div class="big" id="days">—</div>
+          <div class="label">Dias</div>
+        </div>
+
+        <div class="card" aria-label="Horas, minutos e segundos restantes">
+          <div class="big" id="hms">—</div>
+          <div class="label">Horas : Minutos : Segundos</div>
+        </div>
+      </section>
+
+      <div class="meta" id="full">—</div>
+
+      <div class="controls">
+        <input id="target" type="datetime-local" aria-label="Data e hora da prova" />
+        <button id="setSave" class="primary">Definir e salvar</button>
+        <button id="reset">Restaurar</button>
+        <button id="download">Baixar HTML</button>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // Target default: 2025-12-07T14:00:00-03:00
+    const DEFAULT_ISO = '2025-12-07T14:00:00-03:00';
+
+    const weeksEl = document.getElementById('weeks');
+    const daysEl = document.getElementById('days');
+    const hmsEl = document.getElementById('hms');
+    const fullEl = document.getElementById('full');
+    const targetInput = document.getElementById('target');
+
+    function toLocalInputValue(iso){
+      const d = new Date(iso);
+      const tz = d.getTimezoneOffset();
+      const local = new Date(d.getTime() - tz*60000);
+      return local.toISOString().slice(0,16);
+    }
+
+    function loadTarget(){
+      const saved = localStorage.getItem('tjsp_target');
+      const iso = saved || DEFAULT_ISO;
+      targetInput.value = toLocalInputValue(iso);
+      return new Date(iso);
+    }
+
+    let target = loadTarget();
+
+    function saveTarget(iso){ localStorage.setItem('tjsp_target', iso); }
+    function resetTarget(){ localStorage.removeItem('tjsp_target'); target = new Date(DEFAULT_ISO); targetInput.value = toLocalInputValue(DEFAULT_ISO); }
+
+    function pad(n){ return String(n).padStart(2,'0'); }
+
+    function update(){
+      const now = new Date();
+      const diff = target - now;
+      if(diff <= 0){
+        weeksEl.textContent = '0';
+        daysEl.textContent = '0';
+        hmsEl.textContent = '00:00:00';
+        fullEl.textContent = 'A prova já ocorreu.';
+        return;
+      }
+      const totalSeconds = Math.floor(diff/1000);
+      const days = Math.floor(totalSeconds / 86400);
+      const weeks = Math.floor(days / 7);
+      const remDays = days % 7;
+      let rem = totalSeconds % 86400;
+      const hours = Math.floor(rem / 3600); rem %= 3600;
+      const minutes = Math.floor(rem / 60); const seconds = rem % 60;
+
+      weeksEl.textContent = weeks;
+      daysEl.textContent = (weeks*7 + remDays) + ' (' + remDays + ' na semana)';
+      hmsEl.textContent = pad(hours) + ':' + pad(minutes) + ':' + pad(seconds);
+      fullEl.textContent = days + ' dias — ' + pad(hours) + ':' + pad(minutes) + ':' + pad(seconds) + ' restantes';
+    }
+
+    update();
+    setInterval(update, 1000);
+
+    document.getElementById('setSave').addEventListener('click', ()=>{
+      const v = targetInput.value; if(!v){ alert('Escolha uma data.'); return; }
+      const iso = new Date(v).toISOString();
+      saveTarget(iso); target = new Date(iso); alert('Data salva localmente.'); update();
+    });
+
+    document.getElementById('reset').addEventListener('click', ()=>{ resetTarget(); alert('Restaurado para o padrão (07/12/2025 14:00).'); update(); });
+
+    document.getElementById('download').addEventListener('click', ()=>{
+      const filename = 'contator_tjsp_escrevente_2025.html';
+      const content = '<!doctype html>\n' + document.documentElement.outerHTML;
+      const blob = new Blob([content],{type:'text/html'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    });
+
+    // When user edits input, update preview but do not save automatically
+    targetInput.addEventListener('change', ()=>{ const v = targetInput.value; if(!v) return; target = new Date(v); update(); });
+
+  </script>
+</body>
+</html>
